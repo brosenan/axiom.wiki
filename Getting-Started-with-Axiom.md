@@ -66,4 +66,21 @@ $ lein figwheel
 This will launch [Figwheel](https://github.com/bhauman/lein-figwheel), which will allow you to modify the client-side code and see the changes live.
 
 Now, go to [http://localhost:3449/index.html?#?_identity=foo](http://localhost:3449/index.html?#?_identity=foo).
-You are supposed to see a button with the caption "New Task".
+Port 3449 is Figwheel's default port, so you'll be asking Figwheel, not Axiom, for `index.html`.
+But the ClojureScript code that will load with the page will connect to Axiom through WebSockets.
+
+As the page opens, you are supposed to see a button with the caption "New Task".
+
+![New Task Button](https://raw.githubusercontent.com/brosenan/axiom/master/template/new-task-button.png)
+
+Click that button and you should get a text box, in which you can enter a task.
+Write something like `Learn Axiom`.
+Create a new task and write `Create an app`.
+
+![Two tasks](https://raw.githubusercontent.com/brosenan/axiom/master/template/two-tasks.png)
+
+Now refresh the page.
+The content you wrote is supposed to be restored after the refresh.
+This is because it is persisted on the database (dynamodb-local).
+
+To see how this part of the application has been written see the comments in [the client-side code](https://github.com/brosenan/axiom-seed/blob/master/src/my_app/core.cljs).
