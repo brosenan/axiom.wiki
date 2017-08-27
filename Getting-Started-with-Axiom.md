@@ -194,7 +194,9 @@ The second part is to follow the instruction at the bottom of the output (note t
 Then refresh the browser.
 
 Two lines will appear below the button, depicting the text of your two tasks:
+
 ![Two tasks with two results](https://raw.githubusercontent.com/brosenan/axiom/master/template/two-results.png)
+
 These are query results calculated by the logic.
 
 Edit the tasks you created, delete one, add one, etc.
@@ -203,4 +205,5 @@ See how the results are updated in real time.
 Now create a task saying: `Show my app to @bar`.
 Then "authenticate" as `bar` by modifying the `_identity` value in the URL to `_identity=bar` (leave the `_ver` value unchanged), and refreshing the browser.
 You'll notice that the user `bar` got notice that we have mentioned him (or her?) in our task.
+
 ![User Bar's taks](https://raw.githubusercontent.com/brosenan/axiom/master/template/user-bar.png)
