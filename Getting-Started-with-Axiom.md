@@ -173,3 +173,34 @@ Now you can try testing again:
 $ lein midje
 All checks (3) succeeded.
 ```
+
+## Deploying the Logic
+The logic itself is written in a DSL named [Cloudlog](http://axiom-clj.org/cloudlog.html).
+Look at the source file [./test/your_project/core_test.clj](https://github.com/brosenan/axiom-seed/blob/master/src/my_app/core.clj) to see the logic defined in this app.
+
+Although the logic is written, it is not yet in play in the application.
+To put it in play we need to do two things.
+First, we need to use `lein axiom deploy` to deploy it to Axiom:
+```bash
+$ lein axiom deploy
+Aug 27 2017 21:24:10:432 IDT [II] [rabbit] Binding queue migrator.core/clause-migrator to routing key f.65f37ab74f4c3fb697e980e25648895e153d79f7.#
+Aug 27 2017 21:24:10:840 IDT [II] [rabbit] Binding queue database-event-storage to routing key f.#
+Aug 27 2017 21:24:11:476 IDT [II] [rabbit] Publishing {:kind :fact, :name "axiom/perm-versions", :key "dev-2157850", :data [{your-project.core perm.QmfDFAnNMUatUFCD7PrbxrobTKRAq33nvh5FadwfP6Bbu5} {"/cljs/out/goog/math/size.js" "QmXEo8HEiVcbkUpimWR7p8iVZRdWWFy9J4koMoPNV6DLtV", "/cljs/out/goog/base.js" "QmaPAVxwMvAzpaBiNqquhPW4XgDtSeGzw9ubmJ9dMwfbCj", "/cljs/out/cljs/core/async/impl/channels.js.map" "QmQYnS1mknsKhhwnG6zkZMwo5sKqn3bHyVcHQnxptRKuXc", "/cljs/out/chord/format.js" .....
+......
+Deployed a new version: dev-2157850
+Add &_ver=dev-2157850  to your URL
+```
+The second part is to follow the instruction at the bottom of the output (note that the number that is printed by each deploy is random, so add the number provided by _your_ deploy to the URL).
+Then refresh the browser.
+
+Two lines will appear below the button, depicting the text of your two tasks:
+![Two tasks with two results](https://raw.githubusercontent.com/brosenan/axiom/master/template/two-results.png)
+These are query results calculated by the logic.
+
+Edit the tasks you created, delete one, add one, etc.
+See how the results are updated in real time.
+
+Now create a task saying: `Show my app to @bar`.
+Then "authenticate" as `bar` by modifying the `_identity` value in the URL to `_identity=bar` (leave the `_ver` value unchanged), and refreshing the browser.
+You'll notice that the user `bar` got notice that we have mentioned him (or her?) in our task.
+![User Bar's taks](https://raw.githubusercontent.com/brosenan/axiom/master/template/user-bar.png)
