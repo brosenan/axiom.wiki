@@ -68,6 +68,12 @@ This will launch [Figwheel](https://github.com/bhauman/lein-figwheel), which wil
 Now, go to [http://localhost:3449/index.html?#?_identity=foo](http://localhost:3449/index.html?#?_identity=foo).
 Port 3449 is Figwheel's default port, so you'll be asking Figwheel, not Axiom, for `index.html`.
 But the ClojureScript code that will load with the page will connect to Axiom through WebSockets.
+The `#?_identity=foo` part is used by the ClojureScript code on the page.
+The part after the `?` is passed to Axiom as-is.
+Axiom is using its development settings, in which authentication is done without _by trusting users_ (not something you should do anywhere other than development).
+In this URL, we authenticate as `foo`.
+Feel free to change the `_identity` to your own name.
+You will need to refresh the browser for the change to take effect. 
 
 As the page opens, you are supposed to see a button with the caption "New Task".
 
