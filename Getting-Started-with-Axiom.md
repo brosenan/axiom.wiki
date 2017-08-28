@@ -47,7 +47,7 @@ To launch the services, run:
 ```bash
 $ docker-compose up -d
 ```
-On the first time you run this, Docker will download images for the three containers.
+The first time you run this, Docker will download images for the three containers.
 Depending on your network connection this may take a short while.
 Once it's done, it will launch the three containers and exit.
 
