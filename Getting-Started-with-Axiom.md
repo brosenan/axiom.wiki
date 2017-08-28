@@ -41,7 +41,7 @@ This project already contains a small _todo_ application, which you can read pla
 Axiom needs [DynamoDB](https://aws.amazon.com/dynamodb/), [RabbitMQ](https://www.rabbitmq.com) and [Zookeeper](https://zookeeper.apache.org) to work.
 Fortunately, you do not need to install them individually.
 
-The project you created contains a `docker-compose.yml` file, which contains the specifications for three Docker containers, one for each service (DynamoDB, which is a hosted AWS service is replaced with `aws-dynamodb-local`, which server software provided by Amazon for developing software that uses DynamoDB outside the AWS environment).
+The project you created contains a `docker-compose.yml` file, which contains the specifications for three Docker containers, one for each service (DynamoDB, which is a hosted AWS service is replaced with `aws-dynamodb-local`, server software provided by Amazon for developing software that uses DynamoDB outside the AWS environment).
 
 To launch the services, run:
 ```bash
