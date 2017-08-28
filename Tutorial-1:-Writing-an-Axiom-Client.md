@@ -88,3 +88,34 @@ In Reagent you use atoms to store state.
 The only difference between that and what you'll normally do is that you need to use Reagent's own `r/atom` instead of a "normal" `clojure.core/atom`.
 All the rest is the same.
 If you consult such atoms when rendering components, Reagent (with React's help) will guarantee that whenever one of these atoms is updated, the component will be re-rendered.
+
+## Displaying a Button
+To use Reagent we need to have an entry-point in the `index.html`.
+This file looks like this (`resource/public/index.html`):
+```html
+<!DOCTYPE html>
+<html>
+  <head></head>
+  <body>
+    <div id="app"></div>
+    <script src="cljs/main.js" type="text/javascript"></script>
+  </body>
+</html>
+``` 
+Notice the line: `<div id="app"></div>`.  This is our entry-point.
+This is where our ClojureScript program will render its content.
+
+To do that, write the following code at the end of your `core.cljs` file:
+```Clojure
+(defn app []
+  [:h1 "Boo"])
+
+(defn render []
+  (let [elem (js/document.getElementById "app")]
+    (when elem
+      (r/render [app] elem))))
+
+(render)
+```
+If you still have `lein figwheel` working (from the [getting-started](Getting-Started-with-Axiom) tutorial),
+you'll notice the text "Boo" appearing on in the browser (directed to [http://localhost:3449/index.html?#?_identity=foo](http://localhost:3449/index.html?#?_identity=foo), for example).
