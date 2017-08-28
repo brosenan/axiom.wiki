@@ -4,7 +4,7 @@ This tutorial walks you through the steps of creating a new project and running 
 Before you can create a new project and run it, you'll need the following installed on your machine:
 - [Docker and Docker-Compose](https://docs.docker.com/compose/install/), which ship together for Mac and Windows (for Linux you'll need to install Docker and then download the Compose binary).
 - Java 8
-- [Leiningen](https://leiningen.org/#install) 2.7.1 and up.
+- [Leiningen](https://leiningen.org/#install) 2.  (I use 2.7.1).
 
 # Creating a Project
 The easiest way to start an Axiom project is using our Leiningen template:
