@@ -70,6 +70,21 @@ This defines a function named (in our case), `task-view`, which takes one argume
 
 The body of the view definition is a _fact template_.
 Like any fact, it is a tuple (vector) that starts with a name (keyword), and has some number of arguments.
-The first one (`user`, in this case) is the key.
+The first one (`user`, in this case) is the key.  
+The fact template also includes other symbols giving names to the other data elements in the fact, like `task` and `ts` (timestamp) in our case.
+
+A view definition can also include keyword arguments (key/value pairs that come after the fact template).
+These will be discussed later.
 
 # Reagent, the Magnificent
+The Clojure ecosystem includes some really amazing projects, and in my opinion, [Reagent](https://reagent-project.github.io) is definitely one of the best.
+It is a relatively small ClojureScript library that wraps over [React](https://facebook.github.io/react/), which is by itself one of the best things that happened to the client.
+But Reagent isn't just a mapping of React's API.
+The approach its developers took was to leverage the power of Clojure to overcome some of the challenges React leaves to its developers.
+For example, React uses JSX -- a special language (with a special parser) for mixing HTML with Javascript code to create the `render()` methods.  Reagent simply uses Clojure vectors and maps to represent HTML fragments.
+
+Another example is that in React you refer to state explicitly, by using the `setState()` method of your component.
+In Reagent you use atoms to store state.
+The only difference between that and what you'll normally do is that you need to use Reagent's own `r/atom` instead of a "normal" `clojure.core/atom`.
+All the rest is the same.
+If you consult such atoms when rendering components, Reagent (with React's help) will guarantee that whenever one of these atoms is updated, the component will be re-rendered.
