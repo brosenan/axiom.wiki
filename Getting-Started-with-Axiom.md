@@ -72,7 +72,7 @@ The `#?_identity=foo` part is used by the ClojureScript code on the page.
 The part after the `?` is passed to Axiom as-is.
 Axiom is using its development settings, in which authentication is done without _by trusting users_ (not something you should do anywhere other than development).
 In this URL, we authenticate as `foo`.
-Feel free to change the `_identity` to your own name.
+Feel free to change the `_identity` value to your own name.
 You will need to refresh the browser for the change to take effect. 
 
 As the page opens, you are supposed to see a button with the caption "New Task".
