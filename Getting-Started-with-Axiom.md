@@ -1,4 +1,4 @@
-This tutorial walks you through the steps of creating a new project and running it on a development machine.
+This tutorial walks you through the steps of creating a new [Axiom](http://axiom-clj.org) project and running it on a development machine.
 
 # Prerequisites
 Before you can create a new project and run it, you'll need the following installed on your machine:
