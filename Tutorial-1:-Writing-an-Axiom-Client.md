@@ -119,3 +119,29 @@ To do that, write the following code at the end of your `core.cljs` file:
 ```
 If you still have `lein figwheel` working (from the [getting-started](Getting-Started-with-Axiom) tutorial),
 you'll notice the text "Boo" appearing on in the browser (directed to [http://localhost:3449/index.html?#?_identity=foo](http://localhost:3449/index.html?#?_identity=foo), for example).
+
+What we did is created a pure ClojureScript function for rendering the app.
+In our case, the app is an `<h1>` element with the text `Boo`.
+Then, in the function `render`, we identify our entry-point in the HTML by using the browser's `document.getElementById()` function.
+If this element exists, we use Reagent's top-level function: `r/render`, giving it the `app` function and the element we chose as our entry-point.
+
+Eventually, we call the `render` function to make this all happen.
+
+But we wanted a button...
+
+So let's create a component function for the task-list:
+```Clojure
+(defn task-list []
+  [:button {:on-click #(println "New Task!")} "New Task"])
+```
+(Place this code _before_ the `app` function).
+
+To integrate the `task-list` component in our app we have to simply call `task-list` from `app`.
+Modify the `app` function to use `task-list`:
+```Clojure
+(defn app []
+  (task-list))
+```
+
+Once you save the file, you should see a button with the caption "New Task" in the browser.
+Clicking this button will print `New Task!` to the console (depending on the browser you use, you'll need to open the developer tools / console to see this).
