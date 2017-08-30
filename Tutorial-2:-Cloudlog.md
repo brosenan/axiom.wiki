@@ -6,6 +6,7 @@ If you do not have such a project, do the following:
 ```
 $ lein new axiom-clj your-project
 $ cd your-project
+$ lein axiom deps
 ```
 Then, edit `your-project/src/your_project/core.cljs` to have the following content:
 ```Clojure
@@ -143,3 +144,180 @@ one that operates at update time and the other that operates at query time.
 
 We will start the practical part of our tutorial with update-time rules, which we simply call _rules_.
 (Query-time rules are called _clauses_, after [Horn Clauses](https://en.wikipedia.org/wiki/Horn_clause) used in Prolog).
+
+# Let's Code! (and tests!)
+Let's go back to the task application we started creating on the previous tutorial.
+
+In a new shell, enter the project directory and type:
+```
+$ lein midje :autotest
+
+
+======================================================================
+Loading (perm.QmQodG29316hRLwuJVGpCP3CW7VCJEE5KTpK6ABDBDUT1H perm.QmWSUHFf5f7GdfmzQKyFQfZ6iGdfYbjj89enAcPLfkHPax perm.QmYANgLvtDmSc2PM5nJ2w2ZEHTs5R1tq71rW49LhnUX86P perm.QmNYKXgUt64cvXau5aNFqvTrjyU8hEKdnhkvtcUphacJaf your-project.core your-project.core-test)
+All checks (3) succeeded.
+[Completed at 18:20:10]
+```
+[Midje](https://github.com/marick/Midje) is a testing framework for Clojure, which takes a declarative approach, where tests are states as:
+```Clojure
+(fact
+  (foo) => "bar")
+```
+The term `fact` here is unrelated to the logic facts we are using in Axiom.
+This expression is a test that checks that the function `foo` returns the string `"bar"` when called without parameters.
+The fat arrow (`=>`) makes this assertion look like a spec you would write in a document.
+They chose the word "fact" for the top-level macro because if the test passes, it can be stated _as fact_ that `foo` returns `"bar"`.
+
+The `:autotest` keyword tells `midje` to loop forever, listening to changes.
+If one of the source files are modified, it will be reloaded and all affected tests will get executed again.
+
+We will keep `midje` working on that shell and will turn to it whenever we make a change to our code or our tests,
+to see if the tests pass or fail.
+It will help us develop our logic [TDD](https://en.wikipedia.org/wiki/Test-driven_development)-style.
+
+Open `test/your_project/core_test.clj` in your editor.
+Remove everything but the `ns` declaration.
+```Clojure
+(ns your-project.core-test
+  (:require [midje.sweet :refer :all]
+            [your-project.core :refer :all]
+            [cloudlog-events.testing :refer [scenario as emit query apply-rules]]))
+```
+
+Midje will now say that there are no tests to run.
+```
+======================================================================
+Loading (your-project.core-test)
+No facts were checked. Is that what you wanted?
+[Completed at 18:31:55]
+```
+
+Just to see that you can, add one failing test:
+```Clojure
+(fact
+  1 => 2)
+```
+
+You'll see the result immediately.
+```
+======================================================================
+Loading (your-project.core-test)
+
+FAIL at (core_test.clj:8)
+    Expected: 2
+      Actual: 1
+FAILURE: 1 check failed.
+[Completed at 18:33:36]
+```
+
+Now fix this test:
+```Clojure
+(fact
+  1 => 1)
+```
+
+And see that it passes.
+```
+======================================================================
+Loading (your-project.core-test)
+All checks (1) succeeded.
+[Completed at 18:34:44]
+```
+
+# Writing your First Scenario
+Axiom comes with a [DSL just for testing application logic](http://axiom-clj.org/cloudlog-events.testing.html).
+This DSL is based on the idea of a _scenario_.
+
+A scenario is an isolated test environment that includes facts being emitted and queries beting, well, queried.
+
+The `scenario` macro defines the scope of a scenario.
+Replace the silly `1 => 1` with an empty scenario:
+```Clojure
+(fact
+ (scenario))
+```
+
+```
+======================================================================
+Loading (your-project.core-test)
+No facts were checked. Is that what you wanted?
+[Completed at 18:39:58]
+```
+
+Because an application is collaborative, and gets inputs from multiple users,
+a scenario can have multiple `as` clauses, where operations are being performed by / on behalf of users.
+
+Let's say that `bob` wrote the task: `"Show @alice my app"`.
+This can be simulated by the following scenario code:
+```Clojure
+(fact
+ (scenario
+  (as "bob"
+      (emit [:your-project/task "bob" "Show @alice my app" 1000]))))
+```
+(recall the format of the `:your-project/task` fact we created in tutorial 1).
+
+# A Little About Permacode
+In the file `src/your_project/core.clj`, delete everything except the `ns` header and the `perm/pure` macro itself
+(do remove everything inside it).
+```Clojure
+(ns your-project.core
+  (:require [permacode.core :as perm]
+            [perm.QmNYKXgUt64cvXau5aNFqvTrjyU8hEKdnhkvtcUphacJaf :as clg]))
+
+(perm/pure)
+```
+
+Two things are worth mentioning here.
+One is the wierd-looking namespace on the second line of the `:require` clause.
+This is a [permacode](http://axiom-clj.org/permacode.html) namespace.
+Permacode is part of Axiom.
+Its name is derived from the term "permalink" (a URL that is guaranteed to always point to the same content),
+but replaced _link_ with _code_.
+
+A permacode expression is an expression that is guaranteed to _always evaluate to the same value_.
+For example, a number is a valid permacode expression, whereas a function that returns the current time or gets input from the user is not.
+As a matter of fact, permacode expressions are guaranteed to be _purely declarative_.
+
+But not only changes in the environment (such as the current time) can cause code to behave differently.
+Another thing that can change and cause an expression to evaluate to a different value is the code itself.
+
+To make sure code changes do not effect permacode expressions, the only functions allowed in such expressions are a subset of Clojure's standard library,
+and function defined in permacode modules.
+Permacode trusts Clojure's standard library not to change the behavior of existing functions,
+while permacode modules are named based on their content -- [the name is a hash of the value](https://en.wikipedia.org/wiki/Content-addressable_storage).
+Therefore, if we modify our code, we will in fact create a new module _with a new name_, and the old module will still work the old way.
+
+The permacode module we `:require` here was not accessible to Clojure when we created the project.
+When preparing this project we ran `lein axiom deps`, which recursively fetched permacode modules needed by our code.
+
+The `perm/pure` macro does an important part permacode's work.
+It makes sure the code inside it conforms to a pure subset of Clojure.
+Many parts of Clojure are not allows inside `prem/pure`, such as Java-interop and many non-pure functions in Clojure's standard library.
+Fortunately, Clojure has enough pure functions and features.
+
+Try to break `perm/pure`.
+For example, try to define the following function inside it:
+```Clojure
+(perm/pure
+ (defn foo []
+   (println "foo")))
+```
+
+Midje will tell you you can't.
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+LOAD FAILURE for your-project.core
+java.lang.Exception: symbols #{println} are not allowed, compiling:(your_project/core.clj:5:1)
+FAILURE: 1 check failed.
+[Completed at 19:14:26]
+```
+
+# Your First Rule
+Imagine we want to tell `alice` that `bob` mentioned her in a task.
+This may mean she is expected to do something...
+
+We will do this in two steps.
+First, we will create an (update-time) _rule_ for indexing tasks based on users mentioned in them,
+and then we will create a (query-time) _clause_ for making the result of the rule available to queries.
