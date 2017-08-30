@@ -1,3 +1,3 @@
 - [Axiom Home Page](http://axiom-clj.org)
 - [Getting Started](Getting-Started-with-Axiom)
-- [Client-side Tutorial](https://github.com/brosenan/axiom/wiki/Tutorial-1:-Writing-an-Axiom-Client)
+- [Client-side Tutorial](Tutorial-1:-Writing-an-Axiom-Client)
