@@ -108,4 +108,38 @@ Our goal is to draw _conclusions_ out of facts.
 Imagine we have the following facts in our `family` application:
 - `[:family/parent "Aniken" "Lea"]`
 - `[:family/parent "Lea" "Ben"]`
+
 stating that Aniken is Lea's parent, and Lea is Ben's parent.
+
+We may wish to draw the conclusion that Aniken is Ben's grandparent.
+This can be done with a rule stating that for every `x`, `y` and `z`, if `x` is `y`'s parent and if `y` is `z`'s parent, then `x` is `z`'s parent.
+
+With such a rule and the above two facts we can draw this conclusion.
+However, there are two different strategies in which such a rule can be applied.
+
+One strategy is to apply the rule when we wish to answer a question.
+For example, when we are asked "Who Aniken's grandchildren are?" or "Who are Ben's granparents?".
+
+An alternative way is to draw this conclusion when new information arrives.
+For example, if we already know (since [Episode VI](http://www.imdb.com/title/tt0086190/))
+that Aniken is Lea's parent and then we watch [Episode VII](http://www.imdb.com/title/tt2488496/) and learn that Lea is Ben's parent,
+we don't need to wait until we are asked to draw this conclusion.
+We can do it right then, and store the _fact_ that Aniken is Ben's grandfather.
+This new fact is called a _derived fact_, as it is not stated by a user, but rather derived from other facts by the logic.
+When when we are asked, we can draw the answer right away.
+
+If you know Prolog or `core.logic`, you know that they do this kind of reasoning only when asked a question.
+If you know [Datalog](https://en.wikipedia.org/wiki/Datalog), you may know that it (usually) performs its computation as data arrives.
+
+Which approach is better?
+This is a tough question.
+Applying logic at update time will typically result in faster queries.
+However, if we apply logic at update time we need to store the conclusion (the derived fact) in the database.
+If we have many of them (the number of derived facts can sometimes be significantly greater than the number of raw facts on which they are based),
+this can increase the cost of running the application significantly.
+
+Because we do not want to decide on one single way to evaluate rules, Cloudlog defines two kinds of rules --
+one that operates at update time and the other that operates at query time.
+
+We will start the practical part of our tutorial with update-time rules, which we simply call _rules_.
+(Query-time rules are called _clauses_, after [Horn Clauses](https://en.wikipedia.org/wiki/Horn_clause) used in Prolog).
