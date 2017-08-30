@@ -416,6 +416,8 @@ FAILURE: 1 check failed.
 
 This is a better error message, but still requires some explanation.
 
+## A Little About Access Control
+
 Observant readers may have noticed that there is nothing special about the `name` field of the `:your-project/task` fact.
 Nothing about this field says _this must be to the logged-in user_.
 
@@ -451,7 +453,8 @@ Change this back to get your old tasks.
 
 A reasonable response in at this point can be **WHAT????**
 
-So the short answer is that access control works in Axiom a bit differently than it works in other places.
+So the short answer is that access control works in Axiom a bit differently than it works in other places
+(to the slightly longer answer we will dedicate a tutorial in the near future).
 Any user can create any fact.
 This releaves the application from the need to specify access control rules ahead of time.
 
@@ -481,6 +484,8 @@ java.lang.Exception: symbols #{user} are not allowed, compiling:(your_project/co
 FAILURE: 1 check failed.
 [Completed at 20:18:58]
 ```
+
+## Guards
 
 This is equivalent to telling us that `user` is not defined.
 In other words, `user`, one of the rule's parameters, does not have a source in the body.
