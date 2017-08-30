@@ -135,6 +135,12 @@ So let's create a component function for the task-list:
   [:button {:on-click #(println "New Task!")} "New Task"])
 ```
 (Place this code _before_ the `app` function).
+In case you are not familiar with the `#()` syntax, this is a convenient way in Clojure to create functions.
+The expression `(println "New Task!")` is a call to the `println` function to print (via `console.log()`) `"New Task!"`.
+If we leave it like that in the `task-list` function, `"New Task!"` will be printed when `task-list` is called, that is, when the button is being rendered,
+and not when it is clicked.
+The `#()` syntax makes this an anonymous function that prints when it is called.
+By setting the `:on-click` attribute to `#(println "New Task!")` we give it a function that will run (and print) only when the button is pressed.
 
 To integrate the `task-list` component in our app we have to simply call `task-list` from `app`.
 Modify the `app` function to use `task-list`:
@@ -279,8 +285,9 @@ In turn, this DOM element has a `value` attribute containing the updated value.
 We provide `:on-change` the function `#(swap! assoc :task (.-target.value %))`.
 Let's try to understand it part by part.
 
-First, it uses Clojure's reader-macro syntax for anonymous functions -- `#()`.
-This is an abbreviation of `(fn [x] (swap! assoc :task (.-target.value x)))`.
+First, it uses Clojure's reader-macro syntax for anonymous functions -- `#()`, as we saw before.
+This time, the symbol `%` used in this expression represents the argument to the function,
+which in the case of a DOM event is the Javascript `Event` object.
 
 Second, the `swap!` function we use here is the one we extracted from the record.
 Similar to `clojure.core/swap!`, which works on atoms, this `swap!` function takes a function and arguments for this function,
@@ -288,10 +295,9 @@ and applies the function to the state.
 Here, this is not the state of an atom, but rather the state of the current fact.
 
 The function we use is the `assoc` function, which sets value to a field of a map (recall that our fact is represented as a map).
-`assoc` takes the map as its first argument, which is implicit here (as it is in `clojure.core/swap!`).
+`assoc` takes the map as its first argument, which is implicit here (as it were if we used `clojure.core/swap!`).
 Its second argument is the key in the map (`:task`, in our case), and the third is the value we wish to associate to the key.
-We take this value from the event, which is the parameter our callback is given,
-so the form `(.-target.value %)` or `(.-target.value x)` evaluates to the `:input` box's new value.
+The value we take would be `event.target.value` in Javascript, or `(.-target.value %)` in ClojureScirpt.
 
 Last but not least -- the deletion button.
 Its `:on-click` callback is simply the `del!` function for this fact.
