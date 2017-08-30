@@ -551,3 +551,189 @@ Loading (your-project.core your-project.core-test)
 All checks (1) succeeded.
 [Completed at 20:37:41]
 ```
+
+# Your First Clause
+The rule we wrote will index task facts by users mentioned in these tasks.
+However, it does not give clients the ability to query the results.
+To make the results accessible to users, we will _define a clause_.
+
+Clauses provide answers to _predicates_.
+A predicate can be seen as a _kind of query_ that may be made.
+Several clauses can contribute answers to a single predicate.
+But in our case, our predicate: `:user-task` will only have one.
+
+A predicate has the form:
+```Clojure
+[:some/name input parameters -> output parameters]
+```
+
+Unlike Prolog and `core.logic`, in which there is no distinction between input and output parameters,
+Here we have strict directionality.
+This is one of the siplifying assumptions we made in Axiom's design to allow low latency and high throughput.
+
+## The Test
+To the test, we will now add a `query` made by `alice` to see what tasks are related to her, expecting the task in which `bob` mentioned her.
+```Clojure
+(fact
+ (scenario
+  (as "bob"
+      (emit [:your-project/task "bob" "Show @alice my app" 1000]))
+  (apply-rules [:your-project.core/user-mentioned-in-task "alice"])
+  => #{["bob" "Show @alice my app" 1000]}
+  (as "alice"
+      (query [:your-project/user-task "alice"])
+      => #{["bob" "Show @alice my app" 1000]})))
+```
+
+Unlike `apply-rules`, which works regardless of a user, a `query` is made by a user.
+We want to see that when `alice` checks her tasks she sees `bob`'s task.
+
+The test fails, as expected, since the clause that is supposed to provide this information does not yet exist.
+```
+======================================================================
+Loading (your-project.core-test)
+
+FAIL at (core_test.clj:13)
+    Expected: #{["bob" "Show @alice my app" 1000]}
+      Actual: {:keys #{[:your-project/task "bob"] [:your-project/user-task? "unique-2"] [:your-project.core/user-mentioned-in-task "alice"]}, :rules #{:your-project.core/user-mentioned-in-task}}
+FAILURE: 1 check failed.  (But 1 succeeded.)
+[Completed at 21:39:50]
+```
+
+## The Clause
+We will use [defclause](http://axiom-clj.org/cloudlog.html#defclause) to define our clause.
+
+Place the following code inside the `perm/pure` block, after the rule definition of `user-mentioned-in-task`.
+```Clojure
+ (clg/defclause user-task-by-mention
+   [:your-project/user-task user -> author task ts])
+```
+
+This is the head of a `defclause`.
+It has a name that is of no much consequence, and a predicate template with input and output parameter names.
+
+This will not compile, giving the following error message:
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+LOAD FAILURE for your-project.core
+java.lang.Exception: symbols #{task ts author} are not allowed, compiling:(your_project/core.clj:5:1)
+FAILURE: 1 check failed.
+[Completed at 21:43:28]
+```
+
+This is to say, the output parameters are not bound.
+
+So where can we take these values from? 
+Luckily for us we have just the right rule that calculates these values.
+```Clojure
+ (clg/defclause user-task-by-mention
+   [:your-project/user-task user -> author task ts]
+   [user-mentioned-in-task user author task ts])
+```
+We use the rule `user-mentioned-in-task`, giving it our input parameter as the key (recall that the first argument to a fact is its key),
+and getting the output arguments from it.
+
+Now our test passes.
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+All checks (2) succeeded.
+[Completed at 21:49:54]
+```
+
+But why did we define a rule, if a clause had to be written anyway to provide answer for our query?
+
+The answer is that query-time is too late to start looking for tasks in which you are mentioned.
+Kind-of like starting to dig a well when you're already thirsty.
+
+In fact, the Cloudlog DSL will not allow you to write such inefficient clauses (or rules).
+Try, for example, to replace the call to `user-mentioned-in-task` with its body:
+```Clojure
+ (clg/defclause user-task-by-mention
+   [:your-project/user-task user -> author task ts]
+   [:your-project/task author task ts] (clg/by author)
+   (for [match (re-seq #"@[a-zA-Z0-9]+" task)])
+   (let [user (subs match 1)]))
+```
+
+This will not compile, providing the following error message:
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+LOAD FAILURE for your-project.core
+java.lang.Exception: variables #{author} are unbound in the key for :your-project/task, compiling:(your_project/core.clj:5:1)
+FAILURE: 1 check failed.
+[Completed at 22:02:23]
+```
+
+This is to say that when accessing `:your-project/task` we use a variable (`author`) we don't yet have a value for in the key.
+This means that we cannot fetch the fact by key, and therefore we do not allow it.
+
+By placing this logic in an update-time rule we make sure that when we make a query we already have all tasks indexed by whom they mention.
+
+The complete `core.clj` file should look like this:
+```Clojure
+(ns your-project.core
+  (:require [permacode.core :as perm]
+            [perm.QmNYKXgUt64cvXau5aNFqvTrjyU8hEKdnhkvtcUphacJaf :as clg]))
+
+(perm/pure
+ (clg/defrule user-mentioned-in-task [user author task ts]
+   [:your-project/task author task ts] (clg/by author)
+   (for [match (re-seq #"@[a-zA-Z0-9]+" task)])
+   (let [user (subs match 1)]))
+
+ (clg/defclause user-task-by-mention
+   [:your-project/user-task user -> author task ts]
+   [user-mentioned-in-task user author task ts]))
+```
+
+# Deploying
+So our logic works, or at least, passes its own unit-tests.
+But does it really do what we want?
+There is only one way to find out.
+
+Before we can test it in the browser we must _deploy_ our code to the Axiom back-end.
+
+Stop Midje (Ctrl+C), and type:
+```
+$ lein axiom deploy
+Aug 30 2017 22:11:14:225 IDT [II] [rabbit] Binding queue migrator.core/clause-migrator to routing key f.65f37ab74f4c3fb697e980e25648895e153d79f7.#
+Aug 30 2017 22:11:14:659 IDT [II] [rabbit] Binding queue database-event-storage to routing key f.#
+Aug 30 2017 22:11:15:209 IDT [II] [rabbit] Publishing {:kind :fact, :name "axiom/perm-versions", :key "dev-6032860", :data [{your-project.core perm.QmbrcPrHSWTWjFVHFNagwy7rav8U.
+......
+Deployed a new version: dev-6032860
+Add &_ver=dev-6032860  to your URL
+```
+
+At the end of the output you'll see instruction to add `&_ver=dev-` and some random number to your URL.
+Follow this instruction (with the number you got from deploying).
+Then refresh the browser.
+
+The `_ver` parameter represents the version ID your session works against.
+Axiom is able to work with different versions of the same application.
+This can be useful for A/B testing, gradual rollout of features, etc.
+In production, Axiom will hold a mapping between domain name to version ID, and will not need this parameter.
+However, for development we need to tell Axiom which version we want it to consult.
+
+Now make sure `lein figwheel` and `lein axiom run` are running (in two different shells).
+Restart them if they are not.
+
+Open `core.cljs` in the editor.
+We want to change it to also show tasks assigned to a user.
+
+First we need to [define a query](http://axiom-clj.org/axiom-cljs.macros.html#defquery).
+A query is similar to a view, but it refers to a predicate, not a collection of facts.
+
+After the definition of `task-view`, enter our query definition:
+```Clojure
+(defquery user-task-query [user]
+  [:your-project/user-task user -> author task ts]
+  :store-in (r/atom nil)
+  :order-by ts)
+```
+
+This is very similar to our view definition, but refers to `user-task` and not `task`.
+
+Now create a function for listing the results.
