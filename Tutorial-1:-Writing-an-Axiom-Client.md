@@ -4,6 +4,10 @@ in this tutorial we will write our first Axiom app.
 For simplicity, this app will be client-only, meaning that we will only create client-side code.  
 However, Axiom will still be there to store our state and to share it among clients.
 
+As starting point, please make sure your Axiom is running 
+(run `lein axiom run` from the top-level directory of the project you created using `lein new axiom-clj ...`),
+and Figwheel (`lein figwheel`) too.
+
 # Let's Talk Facts
 Axiom is based on logic programming.
 It is based on the notion of _facts_ and _rules_.
