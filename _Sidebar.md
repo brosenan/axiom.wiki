@@ -1,1 +1,2 @@
 - [Axiom Home Page](http://axiom-clj.org)
+- [Getting Started](Getting-Started-with-Axiom)
