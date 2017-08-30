@@ -331,7 +331,55 @@ You'll need to refresh the browser to have this change take effect.
 This will sort them by their creation time -- oldest first.
 You can decide to sort them in reverse order -- newest first, by speficying `:order-by (- ts)`.
 
+The complete `core.cljs` file should look like this:
+```Clojure
+(ns your-project.core
+  (:refer-clojure :exclude [uuid?])
+  (:require [reagent.core :as r]
+            [axiom-cljs.core :as ax])
+  (:require-macros [axiom-cljs.macros :refer [defview defquery user]]))
+
+;; Remove this before going to production...
+(enable-console-print!)
+
+(defview task-view [user]
+  [:your-project/task user task ts]
+  :store-in (r/atom nil)
+  :order-by ts)
+
+(defn edit-task [task-entry]
+  (let [{:keys [task ts swap! del!]} task-entry]
+    [:li {:key ts}
+     [:input {:value task
+              :on-change #(swap! assoc :task (.-target.value %))}]
+     [:button {:on-click del!} "X"]]))
+
+(defn task-list [host]
+  (let [tasks (task-view host (user host))
+        {:keys [add]} (meta tasks)]
+    [:div
+     [:ul
+      (for [task tasks]
+        (edit-task task))]
+     [:button {:on-click #(add {:ts ((:time host))
+                                :task ""})} "New Task"]]))
+
+(def host (ax/default-connection r/atom))
+
+(defn app []
+  [:div
+   [:p "Hi, " (user host)]
+   (task-list host)])
+
+(defn render []
+  (let [elem (js/document.getElementById "app")]
+    (when elem
+      (r/render [app] elem))))
+
+(render)
+```
+
 Now, copy the URL from your browser and paste it to another browser tab/window.
 You'll see that changes you make in one browser window take effect in the other.
 This is the effect of Axiom acting as an event storage and distribution system.
-Axiom can, of-course, do much more than this, but this is enough for one tutorial.
+Axiom can, of-course, do much more than this, but those things will be dicussed in the following tutorials.
