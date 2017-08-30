@@ -145,7 +145,7 @@ one that operates at update time and the other that operates at query time.
 We will start the practical part of our tutorial with update-time rules, which we simply call _rules_.
 (Query-time rules are called _clauses_, after [Horn Clauses](https://en.wikipedia.org/wiki/Horn_clause) used in Prolog).
 
-# Let's Code! (and tests!)
+# Test First
 Let's go back to the task application we started creating on the previous tutorial.
 
 In a new shell, enter the project directory and type:
@@ -314,6 +314,8 @@ FAILURE: 1 check failed.
 [Completed at 19:14:26]
 ```
 
+Delete the function to make the file compile again.
+
 # Your First Rule
 Imagine we want to tell `alice` that `bob` mentioned her in a task.
 This may mean she is expected to do something...
@@ -321,3 +323,226 @@ This may mean she is expected to do something...
 We will do this in two steps.
 First, we will create an (update-time) _rule_ for indexing tasks based on users mentioned in them,
 and then we will create a (query-time) _clause_ for making the result of the rule available to queries.
+
+We will start by creating a failing test for the rule, and then write the rule itself.
+
+In `core_test.clj`, update the scenario as follows:
+```Clojure
+(fact
+ (scenario
+  (as "bob"
+      (emit [:your-project/task "bob" "Show @alice my app" 1000]))
+  (apply-rules [:your-project.core/user-mentioned-in-task "alice"])
+  => #{["bob" "Show @alice my app" 1000]}))
+```
+We added a call to `apply-rules`.
+`apply-rules` applies all available update-time rules on the scerio's facts (one fact, in our case),
+and eventually give us the derived facts that match the name and key we provided.
+
+In this case, following the TDD tradition, we provided a name of a rule that _does not exist yet_,
+so we expect the test to fail.
+```
+======================================================================
+Loading (your-project.core-test)
+
+FAIL at (core_test.clj:11)
+    Expected: #{["bob" "Show @alice my app" 1000]}
+      Actual: {:keys #{[:your-project/task "bob"] [:your-project.core/task-where-user-is-mentioned "alice"]}, :rules #{:your-project.core/task-where-user-is-mentioned :your-project.core/tasks-i-was-mentioned-in :your-project.core/tasks-i-wrote}}
+FAILURE: 1 check failed.
+[Completed at 19:34:46]
+```
+
+Look at the `Actual` value.
+Instead of being an empty set (the testing library found no facts to match our description),
+the library returns a map with some diagnostic information to help us diagnose this problem.
+The `:keys` entry shows us what keys do exist (in our case, the one we emitted in the scenario and another one that still exists from the code we removed),
+and the `:rules` entry shows us which rules take effect.
+The rules shown here are "phantom rules" that exist from before we removed the pre-existing code.
+If we restart Midje, they will go away.
+```
+$ lein midje :autotest
+
+======================================================================
+Loading (perm.QmQodG29316hRLwuJVGpCP3CW7VCJEE5KTpK6ABDBDUT1H perm.QmWSUHFf5f7GdfmzQKyFQfZ6iGdfYbjj89enAcPLfkHPax perm.QmYANgLvtDmSc2PM5nJ2w2ZEHTs5R1tq71rW49LhnUX86P perm.QmNYKXgUt64cvXau5aNFqvTrjyU8hEKdnhkvtcUphacJaf your-project.core your-project.core-test)
+
+FAIL at (core_test.clj:11)
+    Expected: #{["bob" "Show @alice my app" 1000]}
+      Actual: {:keys #{[:your-project/task "bob"]}, :rules #{}}
+FAILURE: 1 check failed.
+[Completed at 19:44:41]
+```
+
+Now it's time to make the test pass, by defining the rule we specified in the test.
+In `core.clj`, define an empty rule inside the `perm/pure` macro.
+```Clojure
+(perm/pure
+ (clg/defrule user-mentioned-in-task [user author task ts]))
+```
+
+We used the [defrule](http://axiom-clj.org/cloudlog.html#defrule) macro (part of the Cloudlog DSL) to define a new rule.
+This rule is named `user-mentioned-in-task` and has four data elements:
+- `user` -- the user mentioned in the task,
+- `author` -- the user who wrote the task,
+- `task` -- the task text, and
+- `ts` -- the task's timestamp.
+
+Saving this will show you this not-so-friendly error message:
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+LOAD FAILURE for your-project.core
+clojure.lang.ArityException: Wrong number of args (0) passed to: QmNYKXgUt64cvXau5aNFqvTrjyU8hEKdnhkvtcUphacJaf/defrule, compiling:(your_project/core.clj:5:1)
+FAILURE: 1 check failed.
+[Completed at 19:49:32]
+```
+This is the DSL's awkward way to telling us we're missing a piece.
+The body of a `defrule` cannot be empty.
+It has to at least have one element, which must be a mention of a fact.
+```Clojure
+(perm/pure
+ (clg/defrule user-mentioned-in-task [user author task ts]
+   [:your-project/task author task ts]))
+```
+
+Now what?
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+LOAD FAILURE for your-project.core
+java.lang.Exception: Rule is insecure. :your-project/task is not checked., compiling:(your_project/core.clj:5:1)
+FAILURE: 1 check failed.
+[Completed at 19:55:03]
+```
+
+This is a better error message, but still requires some explanation.
+
+Observant readers may have noticed that there is nothing special about the `name` field of the `:your-project/task` fact.
+Nothing about this field says _this must be to the logged-in user_.
+
+In fact, you can go to `src/your_project/core.cljs` (note the **s** in .clj**s**), and in `task-list` replace `(user host)` with `"NOT-ME"`:
+```Clojure
+(defn task-list [host]
+  (let [tasks (task-view host "NOT-ME")
+        {:keys [add]} (meta tasks)]
+    [:div
+     [:ul
+      (for [task tasks]
+        (edit-task task))]
+     [:button {:on-click #(add {:ts ((:time host))
+                                :task ""})} "New Task"]]))
+```
+
+Now look at the browser page that is open on the application.
+You'll notice that while the tasks you had previously on the page are now gone,
+you can still create new tasks that are (wrongly) attributed to user `NOT-ME`.
+
+Change this back to get your old tasks.
+```Clojure
+(defn task-list [host]
+  (let [tasks (task-view host (user host))
+        {:keys [add]} (meta tasks)]
+    [:div
+     [:ul
+      (for [task tasks]
+        (edit-task task))]
+     [:button {:on-click #(add {:ts ((:time host))
+                                :task ""})} "New Task"]]))
+```
+
+A reasonable response in at this point can be **WHAT????**
+
+So the short answer is that access control works in Axiom a bit differently than it works in other places.
+Any user can create any fact.
+This releaves the application from the need to specify access control rules ahead of time.
+
+It's like the Internet.
+Anyone can post anything.
+You can't blame someone for posting that greep people from Mars are coming to get us all.
+You can blame yourself if you take them seriously.
+
+This is exactly the approach Axiom takes.
+Clients can post whatever they want, but rules have the ability (and in some sense, the obligation),
+to check who stated them and ignore those not made by the appropriate users.
+
+To remind us to do this, the Cloudlog DSL made it a compilation error to have an "unchecked" fact in its body.
+To fix this error, check the creator of this fact using the `clg/by` macro:
+```Clojure
+(perm/pure
+ (clg/defrule user-mentioned-in-task [user author task ts]
+   [:your-project/task author task ts] (clg/by author)))
+```
+
+Now we get a different compilation error message from Midje:
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+LOAD FAILURE for your-project.core
+java.lang.Exception: symbols #{user} are not allowed, compiling:(your_project/core.clj:5:1)
+FAILURE: 1 check failed.
+[Completed at 20:18:58]
+```
+
+This is equivalent to telling us that `user` is not defined.
+In other words, `user`, one of the rule's parameters, does not have a source in the body.
+We can fix this by _binding_ it to a value.
+For example:
+```Clojure
+(perm/pure
+ (clg/defrule user-mentioned-in-task [user author task ts]
+   [:your-project/task author task ts] (clg/by author)
+   (let [user "foo"])))
+```
+
+We used something we call a [guard](http://axiom-clj.org/cloudlog.html#guards).
+Guards are similar to some forms in Clojure (`let`, in this case, but `for`, `when` and `when-not` are also supported).
+Their syntax and semantics is similar to that in Clojure, but they are missing the body.
+
+A Clojure `let` form has the syntax:
+```Clojure
+(let [bindings...]
+  body)
+```
+
+But in the guard above we neglected the `body`.
+The way to look at this is that the body is actually the rule's output.
+We do not need to mention it because it is implied by the rule.
+All we need to mention are the bindings -- what `user` is bound to.
+
+Now our code compiles, but we returned to a failing test.
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+
+FAIL at (core_test.clj:11)
+    Expected: #{["bob" "Show @alice my app" 1000]}
+      Actual: {:keys #{[:your-project/task "bob"] [:your-project.core/user-mentioned-in-task "foo"]}, :rules #{:your-project.core/user-mentioned-in-task}}
+FAILURE: 1 check failed.
+[Completed at 20:22:23]
+```
+
+So what do we do about it?
+
+The `let` guard gave _some_ value to `user`, but not the _correct one_.
+The reality is that there can by any (natural) number of users mentioned in a task.
+We therefore need a different guard: the `for` guard.
+
+Like the `for` form in Clojure, the `for` guard binds variables to elements in collections.
+In this case, we wish to bind `user` to all the user names of the form `@username` in the task, omitting the `@`.
+We can extract them by using [re-seq](https://clojuredocs.org/clojure.core/re-seq), which provides a sequence of matches of a regular expression in a string.
+```Clojure
+(perm/pure
+ (clg/defrule user-mentioned-in-task [user author task ts]
+   [:your-project/task author task ts] (clg/by author)
+   (for [match (re-seq #"@[a-zA-Z0-9]+" task)])
+   (let [user (subs match 1)])))
+```
+We still use the `let` guard to calculate `user`, but now using the [subs](https://clojuredocs.org/clojure.core/subs) 
+function to remove the first character (`@`) from the match.
+
+Now our test passes.
+```
+======================================================================
+Loading (your-project.core your-project.core-test)
+All checks (1) succeeded.
+[Completed at 20:37:41]
+```
