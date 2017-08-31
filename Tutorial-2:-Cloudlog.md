@@ -736,4 +736,104 @@ After the definition of `task-view`, enter our query definition:
 
 This is very similar to our view definition, but refers to `user-task` and not `task`.
 
-Now create a function for listing the results.
+Now create a component function for listing the results:
+```Clojure
+(defn user-task-list [host]
+  (let [tasks (user-task-query host (user host))]
+    [:ul
+     (for [{:keys [author task ts]} tasks]
+       [:li {:key ts}
+        author ": " task])]))
+```
+and add this component to the `app`:
+```Clojure
+(defn app []
+  [:div
+   [:p "Hi, " (user host)]
+   (task-list host)
+   (user-task-list host)])
+```
+
+Save the file.
+
+At this point it should look like this:
+```Clojure
+(ns your-project.core
+  (:refer-clojure :exclude [uuid?])
+  (:require [reagent.core :as r]
+            [axiom-cljs.core :as ax])
+  (:require-macros [axiom-cljs.macros :refer [defview defquery user]]))
+
+;; Remove this before going to production...
+(enable-console-print!)
+
+(defview task-view [user]
+  [:your-project/task user task ts]
+  :store-in (r/atom nil)
+  :order-by ts)
+
+(defquery user-task-query [user]
+  [:your-project/user-task user -> author task ts]
+  :store-in (r/atom nil)
+  :order-by ts)
+
+(defn edit-task [task-entry]
+  (let [{:keys [task ts swap! del!]} task-entry]
+    [:li {:key ts}
+     [:input {:value task
+              :on-change #(swap! assoc :task (.-target.value %))}]
+     [:button {:on-click del!} "X"]]))
+
+(defn task-list [host]
+  (let [tasks (task-view host (user host))
+        {:keys [add]} (meta tasks)]
+    [:div
+     [:ul
+      (for [task tasks]
+        (edit-task task))]
+     [:button {:on-click #(add {:ts ((:time host))
+                                :task ""})} "New Task"]]))
+
+(defn user-task-list [host]
+  (let [tasks (user-task-query host (user host))]
+    [:ul
+     (for [{:keys [author task ts]} tasks]
+       [:li {:key ts}
+        author ": " task])]))
+
+(def host (ax/default-connection r/atom))
+
+(defn app []
+  [:div
+   [:p "Hi, " (user host)]
+   (task-list host)
+   (user-task-list host)])
+
+(defn render []
+  (let [elem (js/document.getElementById "app")]
+    (when elem
+      (r/render [app] elem))))
+
+(render)
+```
+
+After Figwheel manages to to update the page, add a task like: `Ask @foo for help` (assuming you are "authenticated" as user `foo`).
+You should see this task listed below the "New Task" button.
+
+![ask foo for help](https://raw.githubusercontent.com/brosenan/axiom/master/template/ask-foo-for-help.png)
+
+As you edit this task you should see the line below updating.
+If you edit the `@foo` to something else, you'll see it disappear right away, and come back once you restore it.
+
+Try to mention some other user, and then "log in" as that other user (change the `_identity` value in the URL to another name and refresh).
+Try mentioning multiple users and see that they can all see this task.
+
+# Conclusion
+In this (very long) tutorial we have coverted many topics:
+- The concept of defining declarative rules as an alternative to providing an imperative implementation.
+- The choice between (update-time) rules and (query-time) clauses.
+- Permacode -- a module system that guarantees that expressions always evaluate to the same thing.
+- Axiom's liberal approach to integrity: Anyone can post anything, but rules choose whom to believe.
+- Queries -- client-side abstraction that gives access to results of applying the logic.
+
+In the next tutorial we will dive deeper into the Axiom's access control features, to see how integrity and confidentiality are specified in a declarative manner.
