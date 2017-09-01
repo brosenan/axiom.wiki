@@ -6,6 +6,7 @@
 # Presentations
 - [Separation of Powers in the Cloud](http://slides.com/boazrosenan/deck-1) -- Presentation from Onward! 2015
 - [Define Your App, Don’t Implement It](https://docs.google.com/presentation/d/1r67nmIe2nfqlnX1rXnCjGKnIRE2c9f_B6F7KXWInI8k/edit?usp=sharing) -- Demo presentation from Splash-I 2016
+- [Why SaaS is Hard and What to Do About It](https://docs.google.com/presentation/d/1Zp8ld883yXwYEBX2pfl191qQHANFTf7f5QPQP5t17lk/edit?usp=sharing) -- Presented on an ILTAM workshop on SaaS.
 - [Application Embedding](https://docs.google.com/presentation/d/1UmP_Nvbtfxx6rkUjN6IPiOF1r_1IiuFDBdrt4YBFdzA/edit?usp=sharing) -- Presentation from <Programming> 2017
 - [Application Embedding (demo)](https://docs.google.com/presentation/d/12MTgmAaWu-qm2kjrDMMShavbB4I8oKfgzBkRiKQs4Gc/edit?usp=sharing) -- Demo presentation from <Programming> 2017
 
