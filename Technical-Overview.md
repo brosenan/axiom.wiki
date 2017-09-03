@@ -43,7 +43,7 @@ They are Clojure maps containing the following keys:
 - `:readers`: The event's reader-set, represented as an interset.
 - `:removed` (optional): If exists, account for an additional event that is identical to the original one, but with `:data` = `:removed`, and `:change` = -`:change`.
 
-In the phylosiphical sense, events represent _axioms_, which the facts and rules they reference represent _statements_.
+In the phylosiphical sense, events represent _axioms_, while the facts and rules they reference represent _statements_.
 This distinction is a key component behind Axiom's design -- so important that Axiom received its name from this.
 
 Consider a fact like:
@@ -68,3 +68,79 @@ If we properly check the contents of these fields before allowing them in our sy
 we can treat the event as an axiom -- this is indeed what _the website claimed the weather was going to be_.
 
 This distinction between statements and axioms is a key component in how Axiom works, and in particular, in how it manages access control.
+
+# Information Tier
+The [Data/Information/Knowledge/Wisdom (DIKW) Pyramid](https://en.wikipedia.org/wiki/DIKW_pyramid) describes _data_ (the lowest level in the pyramid)
+as a collection of symbols (bits, numbers, strings, etc), that is given without a way to reason upon them.
+The next level -- _information_, is described as adding the ability to ask interogatory questions about the data.
+
+Traditional three-tier applications store data in their data-tier.
+The data-tier is therefore unaware of the meaning of this data, and the logic-tier is responsible for maintaining it.
+
+Axiom "upgrades" the data-tier to create an _information-tier_.
+This tier stores both the data, in the form of _facts_,  _rules_ for processing the facts.
+It can therefore apply these rules to allow queries to be made based on the facts and the rules.
+
+By giving the information-tier semantic knowledge over the data allows it to solve problems typically solved in the logic-tier, such as:
+- Access control,
+- Denormalization, and
+- Data migration.
+
+Axiom's information-tier consists of three major subsystems, which we discuss next.
+
+## Event Publish/Subscribe
+Axiom uses an event broker ([RabbitMQ](https://www.rabbitmq.com)) to pass events (mostly `:fact` events) through its componets.
+Any event that is produced by any part of Axiom (typically, by the front-end or by rules), is published on the event broker.
+Subscribers across Axiom can subscribe to specific kinds of events (e.g., events with a certain `:name` or a certain `:name` and `:key` combination).
+This subscribers will then receive events matching their requirements.
+
+The [rabbitmq-microservices](http://axiom-clj.org/rabbit-microservices.html) library provides the interface to RabbitMQ
+by providing the abstraction of a _microservice_.
+
+By our definition, a microservice is a function that subscribes to a subset of the events flowing through Axiom, and does something with them.
+This "something" may include publishing other events.
+
+One of these microservices is the [store-fact](http://axiom-clj.org/dynamo.html#store-fact) service, which stores all `:fact` events to the [database](http://axiom-clj.org/dynamo.html).
+Other users will be described next.
+
+## Event Processor
+Axiom uses [Apache Storm](http://storm.apache.org) as its event processor.
+
+Axiom uses Storm to apply rules to fact events as they arrive.
+To do so, Axiom's [storm](http://axiom-clj.org/storm.html) library creates, for each rule (or clause), a Storm topology of the following structure:
+
+![Axiom's Storm topologies](http://axiom-clj.org/topology.png)
+
+The number of links depends on the rule.
+Rules that depend on 3 facts, for example, map to topologies with 3 links.
+
+The first link of each topology is special in that it only depends on fact events.
+The other links depend on both fact and rule events.
+
+To receive fact events, the [fact spouts](http://axiom-clj.org/storm.html#fact-spout) (the parts of the topology responsible for tapping fact events) subscribe to fact events with a certain `:name` on the event broker.
+Rule events, on the other hand, are created by the initial link and propagate through the topology.
+
+Links other than the first one can receive events from either the previous link (rule events) or (fact events) from the fact spout that is attached to them.
+Each such link uses an [event matcher](http://axiom-clj.org/cloudlog-events.html#matcher) to process these events.
+
+An event matcher, when given a `:fact` event, will go to the database and look-up all matching `:rule` events.
+Similarly, when given a `:rule` event, it will go to the database and look-up all matching `:fact` events.
+
+## Migrator
+The event processor part of Axiom is designed to only process new events.
+However, when a new version of an app is deployed, there is a need to go through all _existing_ fact events and process them using the new rules.
+
+The [migrator](http://axiom-clj.org/migrator.html) is responsible for this.
+It consists of microservices that subscribe to special _control events_ of the namespace `axiom`.
+One such event, `axiom/app-version`, is triggerred every time a new version of an app is deployed.
+
+The microservice handling this event uses git to retrieve the new version, and then, through a sequence of events, 
+another microservice starts the migration process for all new rules.
+
+The migration process is a distributed batch process, which executes in order every link of every new rule, according to a topological sort of the rules.
+
+Axiom uses its own framework for batch processing -- [zk-plan](http://axiom-clj.org/zk-plan.html), 
+which uses [Zookeeper](https://zookeeper.apache.org) to coordinate any number of workers competing on processing subsets of the facts that need processing.
+
+The migration process works by [scanning](http://axiom-clj.org/dynamo.html#database-scanner) the database, looking for all events with a certain `:name`,
+in a sharded manner to allow parallelism.
